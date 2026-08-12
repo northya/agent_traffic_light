@@ -9,6 +9,11 @@ final class TrafficLightPanelController: NSObject {
     private let claudeTrafficLightView: TrafficLightView
     private let cursorTrafficLightView: TrafficLightView
     private let defaultsKey = "trafficLightPanelOrigin"
+    private let visibleSourcesDefaultsKey = "visibleTrafficLightSources"
+    private let groupSize = NSSize(width: 39, height: 94)
+    private let gap: CGFloat = 4
+
+    private(set) var visibleSources: Set<TrafficLightSource>
 
     var isVisible: Bool { panel.isVisible }
 
@@ -17,8 +22,11 @@ final class TrafficLightPanelController: NSObject {
         onAcknowledgeClaudeError: @escaping () -> Void,
         onAcknowledgeCursorError: @escaping () -> Void
     ) {
-        let groupSize = NSSize(width: 39, height: 94)
-        let gap: CGFloat = 4
+        if let stored = UserDefaults.standard.array(forKey: visibleSourcesDefaultsKey) as? [String] {
+            visibleSources = Set(stored.compactMap(TrafficLightSource.init(rawValue:)))
+        } else {
+            visibleSources = Set(TrafficLightSource.allCases)
+        }
         let size = NSSize(width: groupSize.width * 3 + gap * 2, height: groupSize.height)
         panel = NSPanel(
             contentRect: NSRect(origin: .zero, size: size),
@@ -65,6 +73,7 @@ final class TrafficLightPanelController: NSObject {
         panel.hidesOnDeactivate = false
         panel.isMovableByWindowBackground = true
         panel.becomesKeyOnlyIfNeeded = true
+        layoutVisibleSources(preserveRightEdge: false)
         restorePosition()
 
         NotificationCenter.default.addObserver(
@@ -100,7 +109,32 @@ final class TrafficLightPanelController: NSObject {
     }
 
     func toggle() {
-        isVisible ? hide() : show()
+        if isVisible {
+            hide()
+        } else if !visibleSources.isEmpty {
+            show()
+        }
+    }
+
+    func setSource(_ source: TrafficLightSource, visible: Bool) {
+        if visible {
+            visibleSources.insert(source)
+        } else {
+            visibleSources.remove(source)
+        }
+        UserDefaults.standard.set(
+            TrafficLightSource.allCases
+                .filter(visibleSources.contains)
+                .map(\.rawValue),
+            forKey: visibleSourcesDefaultsKey
+        )
+        layoutVisibleSources(preserveRightEdge: true)
+
+        if visibleSources.isEmpty {
+            hide()
+        } else if visible {
+            show()
+        }
     }
 
     @objc private func panelDidMove() {
@@ -137,5 +171,44 @@ final class TrafficLightPanelController: NSObject {
             )
         }
         panel.setFrame(frame, display: false)
+    }
+
+    private func layoutVisibleSources(preserveRightEdge: Bool) {
+        let views: [(TrafficLightSource, TrafficLightView)] = [
+            (.codex, codexTrafficLightView),
+            (.claude, claudeTrafficLightView),
+            (.cursor, cursorTrafficLightView),
+        ]
+        let visibleViews = views.filter { visibleSources.contains($0.0) }
+        for (_, view) in views {
+            view.isHidden = true
+        }
+        for (index, item) in visibleViews.enumerated() {
+            item.1.frame = NSRect(
+                origin: NSPoint(x: CGFloat(index) * (groupSize.width + gap), y: 0),
+                size: groupSize
+            )
+            item.1.isHidden = false
+        }
+
+        let count = CGFloat(visibleViews.count)
+        let width = count == 0 ? groupSize.width : groupSize.width * count + gap * (count - 1)
+        var frame = panel.frame
+        if preserveRightEdge {
+            frame.origin.x = frame.maxX - width
+        }
+        frame.size = NSSize(width: width, height: groupSize.height)
+        if let screen = NSScreen.screens.first(where: { $0.visibleFrame.intersects(panel.frame) })
+            ?? NSScreen.main {
+            frame.origin.x = min(
+                max(frame.origin.x, screen.visibleFrame.minX),
+                screen.visibleFrame.maxX - frame.width
+            )
+            frame.origin.y = min(
+                max(frame.origin.y, screen.visibleFrame.minY),
+                screen.visibleFrame.maxY - frame.height
+            )
+        }
+        panel.setFrame(frame, display: true)
     }
 }

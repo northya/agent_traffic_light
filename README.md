@@ -52,6 +52,7 @@ open "build/Codex Traffic Light.app"
 
 - 应用启动后默认显示悬浮交通灯，并在菜单栏常驻。
 - 悬浮窗从左到右显示 Codex、Claude 和 Cursor。
+- 菜单栏菜单可分别显示或关闭 Codex、Claude、Cursor 灯组，选择会在重启后保留。
 - 拖动灯罩可移动悬浮窗，位置会自动保存。
 - 菜单栏菜单可显示或隐藏悬浮窗，也可退出应用。
 - 红灯闪烁时点击对应灯组的红灯，可单独确认该来源的错误并熄灭。
@@ -78,7 +79,7 @@ Codex 只接受 `session_meta.payload.originator == "Codex Desktop"` 的会话�
 
 ### 本地持久化
 
-应用只通过 `UserDefaults` 保存悬浮窗位置。它不会持久化会话内容、会话标识、任务标识、工具调用或错误文本。
+应用只通过 `UserDefaults` 保存悬浮窗位置和灯组显示选择。它不会持久化会话内容、会话标识、任务标识、工具调用或错误文本。
 
 ### 权限边界
 
