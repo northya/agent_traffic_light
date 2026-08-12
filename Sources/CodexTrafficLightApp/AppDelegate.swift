@@ -18,9 +18,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 state?.acknowledgeCursorError()
             }
         )
-        let statusItem = StatusItemController { [weak panel] in
-            panel?.toggle()
-        }
+        let statusItem = StatusItemController(
+            visibleSources: panel.visibleSources,
+            onTogglePanel: { [weak panel] in
+                panel?.toggle()
+            },
+            onSetSourceVisibility: { [weak panel] source, visible in
+                panel?.setSource(source, visible: visible)
+            }
+        )
 
         state.onStateChanged = { [weak statusItem] trafficLightState in
             statusItem?.update(state: trafficLightState)
@@ -43,7 +49,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panelController = panel
         statusItemController = statusItem
 
-        panel.show()
+        if panel.visibleSources.isEmpty {
+            panel.hide()
+        } else {
+            panel.show()
+        }
         state.start()
     }
 

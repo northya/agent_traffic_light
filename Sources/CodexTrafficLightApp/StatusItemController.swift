@@ -8,9 +8,15 @@ final class StatusItemController: NSObject {
     private let toggleItem = NSMenuItem()
     private let unavailableItem = NSMenuItem(title: "监控不可用", action: nil, keyEquivalent: "")
     private let onTogglePanel: () -> Void
+    private let onSetSourceVisibility: (TrafficLightSource, Bool) -> Void
 
-    init(onTogglePanel: @escaping () -> Void) {
+    init(
+        visibleSources: Set<TrafficLightSource>,
+        onTogglePanel: @escaping () -> Void,
+        onSetSourceVisibility: @escaping (TrafficLightSource, Bool) -> Void
+    ) {
         self.onTogglePanel = onTogglePanel
+        self.onSetSourceVisibility = onSetSourceVisibility
         super.init()
 
         if let button = statusItem.button {
@@ -29,6 +35,19 @@ final class StatusItemController: NSObject {
         toggleItem.action = #selector(togglePanel)
         menu.addItem(toggleItem)
         unavailableItem.isEnabled = false
+        menu.addItem(.separator())
+
+        for source in TrafficLightSource.allCases {
+            let item = NSMenuItem(
+                title: "显示 \(source.title)",
+                action: #selector(toggleSource(_:)),
+                keyEquivalent: ""
+            )
+            item.target = self
+            item.representedObject = source.rawValue
+            item.state = visibleSources.contains(source) ? .on : .off
+            menu.addItem(item)
+        }
         menu.addItem(.separator())
 
         let quitItem = NSMenuItem(title: "退出", action: #selector(quit), keyEquivalent: "q")
@@ -59,6 +78,18 @@ final class StatusItemController: NSObject {
 
     @objc private func togglePanel() {
         onTogglePanel()
+    }
+
+    @objc private func toggleSource(_ sender: NSMenuItem) {
+        guard
+            let rawValue = sender.representedObject as? String,
+            let source = TrafficLightSource(rawValue: rawValue)
+        else {
+            return
+        }
+        let visible = sender.state != .on
+        sender.state = visible ? .on : .off
+        onSetSourceVisibility(source, visible)
     }
 
     @objc private func quit() {
